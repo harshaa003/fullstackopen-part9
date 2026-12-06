@@ -7,10 +7,17 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "calculateBmi": "tsc --noEmit && node bmiCalculator.ts",
-    "calculateExercises": "tsc --noEmit && node exerciseCalculator.ts"
+    "calculateExercises": "tsc --noEmit && node exerciseCalculator.ts",
+    "start": "node index.ts",
+    "dev": "tsx watch index.ts"
   },
   "devDependencies": {
+    "@types/express": "^5.0.6",
     "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
   }
 }
