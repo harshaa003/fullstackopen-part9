@@ -6,6 +6,7 @@ import { Female, Male, Transgender } from "@mui/icons-material";
 
 import { Diagnosis, Entry, Gender, Patient } from "../../types";
 import patientService from "../../services/patients";
+import EntryDetails from "./EntryDetails";
 
 const GenderIcon = ({ gender }: { gender: Gender }) => {
   switch (gender) {
@@ -115,10 +116,20 @@ const PatientPage = ({ diagnoses }: Props) => {
       </Typography>
       {patient.entries && patient.entries.length > 0 ? (
         patient.entries.map((entry: Entry) => (
-          <Box key={entry.id} sx={{ marginBottom: 2 }}>
+          <Box
+            key={entry.id}
+            sx={{
+              border: "1px solid #ccc",
+              borderRadius: 1,
+              padding: 1.5,
+              marginBottom: 1.5,
+            }}
+          >
+            <Typography>{entry.date}</Typography>
             <Typography>
-              {entry.date} <em>{entry.description}</em>
+              <em>{entry.description}</em>
             </Typography>
+            <EntryDetails entry={entry} />
             {entry.diagnosisCodes && entry.diagnosisCodes.length > 0 && (
               <ul>
                 {entry.diagnosisCodes.map((code) => {
@@ -132,6 +143,7 @@ const PatientPage = ({ diagnoses }: Props) => {
                 })}
               </ul>
             )}
+            <Typography>diagnose by {entry.specialist}</Typography>
           </Box>
         ))
       ) : (
