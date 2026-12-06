@@ -1,13 +1,30 @@
+
 import express from 'express';
 import cors from 'cors';
+import { v1 as uuid } from 'uuid';
 import diagnosesData from './data/diagnoses.js';
-import type { Diagnosis } from './types.js';
+import patientsData from './data/patients.js';
+import type { Diagnosis, Patient, NonSensitivePatient } from './types.js';
+import { toNewPatientEntry } from './utils.js';
 
 const app = express();
 
 app.use(cors());
+app.use(express.json());
 
 const diagnoses: Diagnosis[] = diagnosesData;
+const patients: Patient[] = patientsData as Patient[];
+const toNonSensitivePatient = (patient: Patient): NonSensitivePatient => {
+  const { id, name, dateOfBirth, gender, occupation } = patient;
+
+  return {
+    id,
+    name,
+    dateOfBirth,
+    gender,
+    occupation,
+  };
+};
 
 app.get('/api/ping', (_req, res) => {
   res.send('pong');
@@ -15,6 +32,29 @@ app.get('/api/ping', (_req, res) => {
 
 app.get('/api/diagnoses', (_req, res) => {
   res.json(diagnoses);
+});
+
+app.get('/api/patients', (_req, res) => {
+  res.json(patients.map(toNonSensitivePatient));
+});
+
+app.post('/api/patients', (req, res) => {
+  try {
+    const newPatientEntry = toNewPatientEntry(req.body);
+
+    const newPatient: Patient = {
+      id: uuid(),
+      ...newPatientEntry,
+    };
+
+    patients.push(newPatient);
+
+    res.json(newPatient);
+  } catch (error: unknown) {
+    res.status(400).json({
+      error: error instanceof Error ? error.message : 'Something went wrong',
+    });
+  }
 });
 
 const PORT = 3001;
