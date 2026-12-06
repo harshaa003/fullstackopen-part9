@@ -4,9 +4,10 @@ import axios from "axios";
 import { Alert, Box, Button, CircularProgress, Typography } from "@mui/material";
 import { Female, Male, Transgender } from "@mui/icons-material";
 
-import { Diagnosis, Entry, Gender, Patient } from "../../types";
+import { Diagnosis, Entry, EntryWithoutId, Gender, Patient } from "../../types";
 import patientService from "../../services/patients";
 import EntryDetails from "./EntryDetails";
+import AddEntryForm from "./AddEntryForm";
 
 const GenderIcon = ({ gender }: { gender: Gender }) => {
   switch (gender) {
@@ -30,6 +31,9 @@ const PatientPage = ({ diagnoses }: Props) => {
   const [patient, setPatient] = useState<Patient | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [showEntryForm, setShowEntryForm] = useState<boolean>(false);
+  const [entryError, setEntryError] = useState<string | null>(null);
+  const [submittingEntry, setSubmittingEntry] = useState<boolean>(false);
 
   useEffect(() => {
     if (!id) {
@@ -41,6 +45,8 @@ const PatientPage = ({ diagnoses }: Props) => {
     let cancelled = false;
     setLoading(true);
     setError(null);
+    setShowEntryForm(false);
+    setEntryError(null);
 
     const fetchPatient = async () => {
       try {
@@ -78,6 +84,45 @@ const PatientPage = ({ diagnoses }: Props) => {
     };
   }, [id]);
 
+  const submitNewEntry = async (values: EntryWithoutId): Promise<boolean> => {
+    if (!id || submittingEntry) {
+      return false;
+    }
+
+    setEntryError(null);
+    setSubmittingEntry(true);
+
+    try {
+      const addedEntry = await patientService.createEntry(id, values);
+      setPatient((prev) =>
+        prev
+          ? {
+              ...prev,
+              entries: prev.entries ? [...prev.entries, addedEntry] : [addedEntry],
+            }
+          : prev
+      );
+      setShowEntryForm(false);
+      return true;
+    } catch (e: unknown) {
+      if (axios.isAxiosError(e)) {
+        const responseError = e.response?.data?.error;
+        if (typeof responseError === "string" && responseError.trim().length > 0) {
+          setEntryError(responseError);
+        } else if (typeof e.response?.data === "string" && e.response.data.trim().length > 0) {
+          setEntryError(e.response.data);
+        } else {
+          setEntryError(e.message || "Failed to add entry");
+        }
+      } else {
+        setEntryError("Failed to add entry");
+      }
+      return false;
+    } finally {
+      setSubmittingEntry(false);
+    }
+  };
+
   if (loading) {
     return (
       <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, marginTop: 2 }}>
@@ -114,6 +159,29 @@ const PatientPage = ({ diagnoses }: Props) => {
       <Typography variant="h6" sx={{ marginTop: 2.5, marginBottom: 1 }}>
         entries
       </Typography>
+      {showEntryForm ? (
+        <AddEntryForm
+          onSubmit={submitNewEntry}
+          onCancel={() => {
+            setShowEntryForm(false);
+            setEntryError(null);
+          }}
+          submitting={submittingEntry}
+          error={entryError}
+          onValidationError={setEntryError}
+        />
+      ) : (
+        <Button
+          variant="contained"
+          sx={{ marginBottom: 2 }}
+          onClick={() => {
+            setEntryError(null);
+            setShowEntryForm(true);
+          }}
+        >
+          Add New Entry
+        </Button>
+      )}
       {patient.entries && patient.entries.length > 0 ? (
         patient.entries.map((entry: Entry) => (
           <Box
