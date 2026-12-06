@@ -4,7 +4,7 @@ import axios from "axios";
 import { Alert, Box, Button, CircularProgress, Typography } from "@mui/material";
 import { Female, Male, Transgender } from "@mui/icons-material";
 
-import { Entry, Gender, Patient } from "../../types";
+import { Diagnosis, Entry, Gender, Patient } from "../../types";
 import patientService from "../../services/patients";
 
 const GenderIcon = ({ gender }: { gender: Gender }) => {
@@ -20,7 +20,11 @@ const GenderIcon = ({ gender }: { gender: Gender }) => {
   }
 };
 
-const PatientPage = () => {
+interface Props {
+  diagnoses: Diagnosis[];
+}
+
+const PatientPage = ({ diagnoses }: Props) => {
   const { id } = useParams<{ id: string }>();
   const [patient, setPatient] = useState<Patient | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -117,9 +121,15 @@ const PatientPage = () => {
             </Typography>
             {entry.diagnosisCodes && entry.diagnosisCodes.length > 0 && (
               <ul>
-                {entry.diagnosisCodes.map((code) => (
-                  <li key={code}>{code}</li>
-                ))}
+                {entry.diagnosisCodes.map((code) => {
+                  const diagnosis = diagnoses.find((d) => d.code === code);
+                  return (
+                    <li key={code}>
+                      {code}
+                      {diagnosis ? ` ${diagnosis.name}` : ""}
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </Box>
