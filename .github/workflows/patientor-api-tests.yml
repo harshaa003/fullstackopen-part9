@@ -25,12 +25,25 @@ jobs:
       working-directory: ./patientor/backend
       run: npm run lint
 
-    - name: Start patientor backend server
+        - name: Start patientor backend server
       working-directory: ./patientor/backend
       run: |
-        npm start &
+        npm run dev > server.log 2>&1 &
         echo $! > server.pid
-        sleep 3
+
+        for i in {1..30}; do
+          if curl -fsS http://127.0.0.1:3001/api/ping > /dev/null; then
+            echo "Backend is ready"
+            break
+          fi
+          sleep 1
+        done
+
+        if ! curl -fsS http://127.0.0.1:3001/api/ping > /dev/null; then
+          echo "Backend failed to start. Server logs:"
+          cat server.log
+          exit 1
+        fi
 
     - name: Install test dependencies
       working-directory: ./patientor-api-tests
