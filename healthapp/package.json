@@ -1,3 +1,4 @@
+
 {
   "name": "healthapp",
   "version": "1.0.0",
@@ -6,7 +7,8 @@
   "type": "module",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "calculateBmi": "tsc --noEmit && node bmiCalculator.ts"
+    "calculateBmi": "tsc --noEmit && node bmiCalculator.ts",
+    "calculateExercises": "tsc --noEmit && node exerciseCalculator.ts"
   },
   "devDependencies": {
     "typescript": "^7.0.2"
