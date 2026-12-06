@@ -15,10 +15,8 @@ const calculateExercises = (
 ): ExerciseResult => {
   const periodLength = dailyHours.length
   const trainingDays = dailyHours.filter(hours => hours > 0).length
-
   const totalHours = dailyHours.reduce((sum, hours) => sum + hours, 0)
   const average = totalHours / periodLength
-
   const success = average >= target
 
   let rating: number
@@ -46,4 +44,28 @@ const calculateExercises = (
   }
 }
 
-console.log(calculateExercises([3, 0, 2, 4.5, 0, 3, 1], 2))
+try {
+  const args = process.argv.slice(2)
+
+  if (args.length < 2) {
+    throw new Error('Provide a target and at least one daily exercise value.')
+  }
+
+  const numbers = args.map(Number)
+  const [target, ...dailyHours] = numbers
+
+  if (!numbers.every(Number.isFinite)) {
+    throw new Error('All arguments must be valid numbers.')
+  }
+
+  if (target <= 0 || dailyHours.some(hours => hours < 0)) {
+    throw new Error('Target must be positive and daily hours cannot be negative.')
+  }
+
+  console.log(calculateExercises(dailyHours, target))
+} catch (error: unknown) {
+  if (error instanceof Error) {
+    console.error(error.message)
+  }
+  process.exitCode = 1
+}
