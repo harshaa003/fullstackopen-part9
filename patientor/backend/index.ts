@@ -13,7 +13,7 @@ app.use(cors());
 app.use(express.json());
 
 const diagnoses: Diagnosis[] = diagnosesData;
-const patients: Patient[] = patientsData as Patient[];
+const patients: Patient[] = patientsData;
 const toNonSensitivePatient = (patient: Patient): NonSensitivePatient => {
   const { id, name, dateOfBirth, gender, occupation } = patient;
 
@@ -38,6 +38,17 @@ app.get('/api/patients', (_req, res) => {
   res.json(patients.map(toNonSensitivePatient));
 });
 
+app.get('/api/patients/:id', (req, res) => {
+  const patient = patients.find((p) => p.id === req.params.id);
+
+  if (!patient) {
+    res.status(404).json({ error: 'Patient not found' });
+    return;
+  }
+
+  res.json(patient);
+});
+
 app.post('/api/patients', (req, res) => {
   try {
     const newPatientEntry = toNewPatientEntry(req.body);
@@ -45,6 +56,7 @@ app.post('/api/patients', (req, res) => {
     const newPatient: Patient = {
       id: uuid(),
       ...newPatientEntry,
+      entries: [],
     };
 
     patients.push(newPatient);
