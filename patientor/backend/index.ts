@@ -4,8 +4,8 @@ import cors from 'cors';
 import { v1 as uuid } from 'uuid';
 import diagnosesData from './data/diagnoses.js';
 import patientsData from './data/patients.js';
-import type { Diagnosis, Patient, NonSensitivePatient } from './types.js';
-import { toNewPatientEntry } from './utils.js';
+import type { Diagnosis, Entry, Patient, NonSensitivePatient } from './types.js';
+import { toNewEntry, toNewPatientEntry } from './utils.js';
 
 const app = express();
 
@@ -62,6 +62,32 @@ app.post('/api/patients', (req, res) => {
     patients.push(newPatient);
 
     res.json(newPatient);
+  } catch (error: unknown) {
+    res.status(400).json({
+      error: error instanceof Error ? error.message : 'Something went wrong',
+    });
+  }
+});
+
+app.post('/api/patients/:id/entries', (req, res) => {
+  const patient = patients.find((p) => p.id === req.params.id);
+
+  if (!patient) {
+    res.status(404).json({ error: 'Patient not found' });
+    return;
+  }
+
+  try {
+    const newEntryData = toNewEntry(req.body);
+
+    const newEntry: Entry = {
+      id: uuid(),
+      ...newEntryData,
+    };
+
+    patient.entries.push(newEntry);
+
+    res.json(newEntry);
   } catch (error: unknown) {
     res.status(400).json({
       error: error instanceof Error ? error.message : 'Something went wrong',
