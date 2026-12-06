@@ -4,7 +4,7 @@ import axios from "axios";
 import { Alert, Box, Button, CircularProgress, Typography } from "@mui/material";
 import { Female, Male, Transgender } from "@mui/icons-material";
 
-import { Gender, Patient } from "../../types";
+import { Entry, Gender, Patient } from "../../types";
 import patientService from "../../services/patients";
 
 const GenderIcon = ({ gender }: { gender: Gender }) => {
@@ -110,7 +110,20 @@ const PatientPage = () => {
         entries
       </Typography>
       {patient.entries && patient.entries.length > 0 ? (
-        <Typography>{patient.entries.length} entries</Typography>
+        patient.entries.map((entry: Entry) => (
+          <Box key={entry.id} sx={{ marginBottom: 2 }}>
+            <Typography>
+              {entry.date} <em>{entry.description}</em>
+            </Typography>
+            {entry.diagnosisCodes && entry.diagnosisCodes.length > 0 && (
+              <ul>
+                {entry.diagnosisCodes.map((code) => (
+                  <li key={code}>{code}</li>
+                ))}
+              </ul>
+            )}
+          </Box>
+        ))
       ) : (
         <Typography color="text.secondary">No entries</Typography>
       )}
