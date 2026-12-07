@@ -6,7 +6,7 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
     - name: Checkout code
@@ -23,7 +23,7 @@ jobs:
 
     - name: Start patientor backend
       working-directory: ./patientor/backend
-      run: npm start &
+      run: npm run dev &
 
     - name: Install patientor frontend dependencies
       working-directory: ./patientor/frontend
