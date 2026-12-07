@@ -58,19 +58,142 @@ test.describe('Showing patient info', () => {
 });
 
 test.describe('Adding an entry to a patient', () => {
-  test('should add a HealthCheck entry to John McClane', async ({ page }) => {
+  test('should add a HealthCheck entry, preserve it after failure, and reload', async ({ page }) => {
+    const description = `Annual checkup, all clear ${Date.now()}`;
     await page.goto('/');
     await page.getByRole('link', { name: 'John McClane' }).click();
     await expect(page).toHaveURL(/\/patients\/.+/);
 
     await page.getByRole('button', { name: 'Add New Entry' }).click();
 
-    await page.getByLabel('Date').fill('2024-03-15');
-    await page.getByLabel('Description').fill('Annual checkup, all clear');
+    await page.route('**/api/patients/*/entries', async (route) => {
+      await route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Rejected for test' }),
+      });
+    });
+    await page.getByLabel('Date', { exact: true }).fill('2024-03-15');
+    await page.getByLabel('Description').fill(description);
     await page.getByLabel('Specialist').fill('Dr. Test Specialist');
 
     await page.getByRole('button', { name: 'Add' }).click();
+    await expect(page.getByRole('alert')).toContainText('Rejected for test');
+    await expect(page.getByLabel('Description')).toHaveValue(description);
+    await expect(page.getByLabel('Date', { exact: true })).toHaveValue('2024-03-15');
 
-    await expect(page.getByText('Annual checkup, all clear')).toBeVisible();
+    await page.unroute('**/api/patients/*/entries');
+    await page.getByRole('button', { name: 'Add' }).click();
+
+    await expect(page.getByText(description, { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(page.getByText(description, { exact: true })).toBeVisible();
+  });
+
+  test('should validate required fields and HealthCheck rating without losing values', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('link', { name: 'John McClane' }).click();
+    await page.getByRole('button', { name: 'Add New Entry' }).click();
+
+    await page.getByLabel('Description').fill('Validation checkup');
+    await page.getByRole('button', { name: 'Add' }).click();
+    await expect(page.getByRole('alert')).toContainText('Description, date, and specialist are required.');
+    await expect(page.getByLabel('Description')).toHaveValue('Validation checkup');
+
+    await page.getByLabel('Date', { exact: true }).fill('2024-03-16');
+    await page.getByLabel('Specialist').fill('Dr. Validation');
+    await page.getByLabel('Healthcheck rating').fill('');
+    await page.getByRole('button', { name: 'Add' }).click();
+    await expect(page.getByRole('alert')).toContainText('Healthcheck rating must be an integer from 0 to 3.');
+    await expect(page.getByLabel('Healthcheck rating')).toHaveValue('');
+
+    await page.getByLabel('Healthcheck rating').fill('4');
+    await page.getByRole('button', { name: 'Add' }).click();
+    await expect(page.getByRole('alert')).toContainText('Healthcheck rating must be an integer from 0 to 3.');
+    await expect(page.getByLabel('Healthcheck rating')).toHaveValue('4');
+
+    await page.getByLabel('Healthcheck rating').fill('1.5');
+    await page.getByRole('button', { name: 'Add' }).click();
+    await expect(page.getByRole('alert')).toContainText('Healthcheck rating must be an integer from 0 to 3.');
+  });
+
+  test('should add a Hospital entry and retain it after refresh', async ({ page }) => {
+    const description = `Hospital follow-up ${Date.now()}`;
+    await page.goto('/');
+    await page.getByRole('link', { name: 'John McClane' }).click();
+    await page.getByRole('button', { name: 'Add New Entry' }).click();
+    await page.getByRole('combobox', { name: 'Entry type' }).click();
+    await page.getByRole('option', { name: 'Hospital' }).click();
+
+    await page.getByLabel('Date', { exact: true }).fill('2024-04-01');
+    await page.getByLabel('Description').fill(description);
+    await page.getByLabel('Specialist').fill('Dr. Hospital');
+    await page.getByRole('button', { name: 'Add' }).click();
+    await expect(page.getByRole('alert')).toContainText('Discharge date and criteria are required.');
+    await expect(page.getByLabel('Description')).toHaveValue(description);
+
+    await page.getByLabel('Discharge date').fill('2024-04-05');
+    await page.getByLabel('Discharge criteria').fill('Stable and recovered');
+    await page.getByRole('button', { name: 'Add' }).click();
+
+    const hospitalEntry = page.getByText(description, { exact: true }).locator('xpath=../..');
+    await expect(page.getByText(description, { exact: true })).toBeVisible();
+    await expect(hospitalEntry.getByText(/Discharge: 2024-04-05 — Stable and recovered/)).toBeVisible();
+    await page.reload();
+    await expect(page.getByText(description, { exact: true })).toBeVisible();
+    await expect(hospitalEntry.getByText(/Discharge: 2024-04-05 — Stable and recovered/)).toBeVisible();
+  });
+
+  test('should require both sick leave dates and add an OccupationalHealthcare entry', async ({ page }) => {
+    const description = `Workplace assessment ${Date.now()}`;
+    await page.goto('/');
+    await page.getByRole('link', { name: 'John McClane' }).click();
+    await page.getByRole('button', { name: 'Add New Entry' }).click();
+    await page.getByRole('combobox', { name: 'Entry type' }).click();
+    await page.getByRole('option', { name: 'OccupationalHealthcare' }).click();
+
+    await page.getByLabel('Date', { exact: true }).fill('2024-05-01');
+    await page.getByLabel('Description').fill(description);
+    await page.getByLabel('Specialist').fill('Dr. Occupational');
+    await page.getByRole('button', { name: 'Add' }).click();
+    await expect(page.getByRole('alert')).toContainText('Employer name is required.');
+    await expect(page.getByLabel('Description')).toHaveValue(description);
+
+    await page.getByLabel('Employer name').fill('Acme Corporation');
+    await page.getByLabel('Sick leave start date').fill('2024-05-02');
+    await page.getByRole('button', { name: 'Add' }).click();
+    await expect(page.getByRole('alert')).toContainText('Provide both sick leave dates or neither.');
+    await expect(page.getByLabel('Sick leave start date')).toHaveValue('2024-05-02');
+
+    await page.getByLabel('Sick leave end date').fill('2024-05-10');
+    await page.getByRole('button', { name: 'Add' }).click();
+    const occupationalEntry = page.getByText(description, { exact: true }).locator('xpath=../..');
+    await expect(page.getByText(description, { exact: true })).toBeVisible();
+    await expect(occupationalEntry.getByText('Employer: Acme Corporation')).toBeVisible();
+    await expect(occupationalEntry.getByText('Sick leave: 2024-05-02 – 2024-05-10')).toBeVisible();
+    await page.reload();
+    await expect(page.getByText(description, { exact: true })).toBeVisible();
+    await expect(occupationalEntry.getByText('Sick leave: 2024-05-02 – 2024-05-10')).toBeVisible();
+  });
+
+  test('should allow an OccupationalHealthcare entry without sick leave', async ({ page }) => {
+    const description = `Workplace check ${Date.now()}`;
+    await page.goto('/');
+    await page.getByRole('link', { name: 'John McClane' }).click();
+    await page.getByRole('button', { name: 'Add New Entry' }).click();
+    await page.getByRole('combobox', { name: 'Entry type' }).click();
+    await page.getByRole('option', { name: 'OccupationalHealthcare' }).click();
+
+    await page.getByLabel('Date', { exact: true }).fill('2024-06-01');
+    await page.getByLabel('Description').fill(description);
+    await page.getByLabel('Specialist').fill('Dr. Occupational');
+    await page.getByLabel('Employer name').fill('Acme Corporation');
+    await page.getByRole('button', { name: 'Add' }).click();
+
+    const occupationalEntry = page.getByText(description, { exact: true }).locator('xpath=../..');
+    await expect(occupationalEntry.getByText('Employer: Acme Corporation')).toBeVisible();
+    await expect(occupationalEntry.getByText(/Sick leave:/)).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByText(description, { exact: true })).toBeVisible();
   });
 });
