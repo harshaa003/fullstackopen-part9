@@ -161,6 +161,7 @@ const PatientPage = ({ diagnoses }: Props) => {
       </Typography>
       {showEntryForm ? (
         <AddEntryForm
+          diagnoses={diagnoses}
           onSubmit={submitNewEntry}
           onCancel={() => {
             setShowEntryForm(false);

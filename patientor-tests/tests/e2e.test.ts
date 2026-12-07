@@ -74,23 +74,50 @@ test.describe('Adding an entry to a patient', () => {
       });
     });
     await page.getByLabel('Date', { exact: true }).fill('2024-03-15');
+    await expect(page.getByLabel('Date', { exact: true })).toHaveAttribute('type', 'date');
     await page.getByLabel('Description').fill(description);
     await page.getByLabel('Specialist').fill('Dr. Test Specialist');
+
+    const ratingSelect = page.getByRole('combobox', { name: 'Healthcheck rating' });
+    await ratingSelect.click();
+    await expect(page.getByRole('option')).toHaveCount(4);
+    await page.getByRole('option', { name: '3 - Critical risk' }).click();
+
+    const diagnosisSelect = page.getByRole('combobox', { name: 'Diagnosis codes' });
+    await diagnosisSelect.click();
+    await page.getByRole('option', { name: /S62\.5/ }).click();
+    await page.getByRole('option', { name: /Z57\.1/ }).click();
+    await page.keyboard.press('Escape');
+    const clearDiagnosisCodes = page.getByRole('button', { name: 'Clear diagnosis codes' });
+    await clearDiagnosisCodes.click();
+    await expect(clearDiagnosisCodes).toBeDisabled();
+    await diagnosisSelect.click();
+    await page.getByRole('option', { name: /S62\.5/ }).click();
+    await page.getByRole('option', { name: /Z57\.1/ }).click();
+    await page.keyboard.press('Escape');
 
     await page.getByRole('button', { name: 'Add' }).click();
     await expect(page.getByRole('alert')).toContainText('Rejected for test');
     await expect(page.getByLabel('Description')).toHaveValue(description);
     await expect(page.getByLabel('Date', { exact: true })).toHaveValue('2024-03-15');
+    await expect(ratingSelect).toContainText('3 - Critical risk');
+    await expect(diagnosisSelect).toContainText('S62.5, Z57.1');
 
     await page.unroute('**/api/patients/*/entries');
     await page.getByRole('button', { name: 'Add' }).click();
 
     await expect(page.getByText(description, { exact: true })).toBeVisible();
+    const healthCheckEntry = page.getByText(description, { exact: true }).locator('xpath=../..');
+    await expect(healthCheckEntry.getByText(/Health check rating: 3 \(Critical risk\)/)).toBeVisible();
+    await expect(healthCheckEntry.getByText('S62.5')).toBeVisible();
+    await expect(healthCheckEntry.getByText('Z57.1')).toBeVisible();
     await page.reload();
     await expect(page.getByText(description, { exact: true })).toBeVisible();
+    await expect(healthCheckEntry.getByText('S62.5')).toBeVisible();
+    await expect(healthCheckEntry.getByText('Z57.1')).toBeVisible();
   });
 
-  test('should validate required fields and HealthCheck rating without losing values', async ({ page }) => {
+  test('should validate required fields without losing values', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('link', { name: 'John McClane' }).click();
     await page.getByRole('button', { name: 'Add New Entry' }).click();
@@ -99,22 +126,6 @@ test.describe('Adding an entry to a patient', () => {
     await page.getByRole('button', { name: 'Add' }).click();
     await expect(page.getByRole('alert')).toContainText('Description, date, and specialist are required.');
     await expect(page.getByLabel('Description')).toHaveValue('Validation checkup');
-
-    await page.getByLabel('Date', { exact: true }).fill('2024-03-16');
-    await page.getByLabel('Specialist').fill('Dr. Validation');
-    await page.getByLabel('Healthcheck rating').fill('');
-    await page.getByRole('button', { name: 'Add' }).click();
-    await expect(page.getByRole('alert')).toContainText('Healthcheck rating must be an integer from 0 to 3.');
-    await expect(page.getByLabel('Healthcheck rating')).toHaveValue('');
-
-    await page.getByLabel('Healthcheck rating').fill('4');
-    await page.getByRole('button', { name: 'Add' }).click();
-    await expect(page.getByRole('alert')).toContainText('Healthcheck rating must be an integer from 0 to 3.');
-    await expect(page.getByLabel('Healthcheck rating')).toHaveValue('4');
-
-    await page.getByLabel('Healthcheck rating').fill('1.5');
-    await page.getByRole('button', { name: 'Add' }).click();
-    await expect(page.getByRole('alert')).toContainText('Healthcheck rating must be an integer from 0 to 3.');
   });
 
   test('should add a Hospital entry and retain it after refresh', async ({ page }) => {
@@ -126,6 +137,7 @@ test.describe('Adding an entry to a patient', () => {
     await page.getByRole('option', { name: 'Hospital' }).click();
 
     await page.getByLabel('Date', { exact: true }).fill('2024-04-01');
+    await expect(page.getByLabel('Date', { exact: true })).toHaveAttribute('type', 'date');
     await page.getByLabel('Description').fill(description);
     await page.getByLabel('Specialist').fill('Dr. Hospital');
     await page.getByRole('button', { name: 'Add' }).click();
@@ -133,6 +145,7 @@ test.describe('Adding an entry to a patient', () => {
     await expect(page.getByLabel('Description')).toHaveValue(description);
 
     await page.getByLabel('Discharge date').fill('2024-04-05');
+    await expect(page.getByLabel('Discharge date')).toHaveAttribute('type', 'date');
     await page.getByLabel('Discharge criteria').fill('Stable and recovered');
     await page.getByRole('button', { name: 'Add' }).click();
 
@@ -153,6 +166,7 @@ test.describe('Adding an entry to a patient', () => {
     await page.getByRole('option', { name: 'OccupationalHealthcare' }).click();
 
     await page.getByLabel('Date', { exact: true }).fill('2024-05-01');
+    await expect(page.getByLabel('Date', { exact: true })).toHaveAttribute('type', 'date');
     await page.getByLabel('Description').fill(description);
     await page.getByLabel('Specialist').fill('Dr. Occupational');
     await page.getByRole('button', { name: 'Add' }).click();
@@ -161,11 +175,13 @@ test.describe('Adding an entry to a patient', () => {
 
     await page.getByLabel('Employer name').fill('Acme Corporation');
     await page.getByLabel('Sick leave start date').fill('2024-05-02');
+    await expect(page.getByLabel('Sick leave start date')).toHaveAttribute('type', 'date');
     await page.getByRole('button', { name: 'Add' }).click();
     await expect(page.getByRole('alert')).toContainText('Provide both sick leave dates or neither.');
     await expect(page.getByLabel('Sick leave start date')).toHaveValue('2024-05-02');
 
     await page.getByLabel('Sick leave end date').fill('2024-05-10');
+    await expect(page.getByLabel('Sick leave end date')).toHaveAttribute('type', 'date');
     await page.getByRole('button', { name: 'Add' }).click();
     const occupationalEntry = page.getByText(description, { exact: true }).locator('xpath=../..');
     await expect(page.getByText(description, { exact: true })).toBeVisible();
@@ -185,6 +201,7 @@ test.describe('Adding an entry to a patient', () => {
     await page.getByRole('option', { name: 'OccupationalHealthcare' }).click();
 
     await page.getByLabel('Date', { exact: true }).fill('2024-06-01');
+    await expect(page.getByLabel('Date', { exact: true })).toHaveAttribute('type', 'date');
     await page.getByLabel('Description').fill(description);
     await page.getByLabel('Specialist').fill('Dr. Occupational');
     await page.getByLabel('Employer name').fill('Acme Corporation');

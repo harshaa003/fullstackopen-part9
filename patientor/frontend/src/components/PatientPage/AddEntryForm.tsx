@@ -3,15 +3,20 @@ import {
   Alert,
   Box,
   Button,
+  FormControl,
+  FormHelperText,
   Grid,
+  InputLabel,
   MenuItem,
   TextField,
   Typography,
 } from "@mui/material";
+import Select, { SelectChangeEvent } from "@mui/material/Select";
 
-import { EntryWithoutId, HealthCheckRating } from "../../types";
+import { Diagnosis, EntryWithoutId, HealthCheckRating } from "../../types";
 
 interface Props {
+  diagnoses: Diagnosis[];
   onSubmit: (values: EntryWithoutId) => Promise<boolean>;
   onCancel: () => void;
   submitting: boolean;
@@ -20,6 +25,7 @@ interface Props {
 }
 
 const AddEntryForm = ({
+  diagnoses,
   onSubmit,
   onCancel,
   submitting,
@@ -37,12 +43,23 @@ const AddEntryForm = ({
   const [employerName, setEmployerName] = useState("");
   const [sickLeaveStartDate, setSickLeaveStartDate] = useState("");
   const [sickLeaveEndDate, setSickLeaveEndDate] = useState("");
-  const [diagnosisCodes, setDiagnosisCodes] = useState("");
+  const [diagnosisCodes, setDiagnosisCodes] = useState<string[]>([]);
 
   const parsedRating =
     healthCheckRating.trim().length > 0
       ? Number(healthCheckRating)
       : Number.NaN;
+
+  const handleDiagnosisCodesChange = (
+    event: SelectChangeEvent<string[]>
+  ) => {
+    const selectedCodes = event.target.value;
+    setDiagnosisCodes(
+      typeof selectedCodes === "string"
+        ? selectedCodes.split(",")
+        : selectedCodes
+    );
+  };
 
   const handleSubmit = async (event: SyntheticEvent) => {
     event.preventDefault();
@@ -86,16 +103,11 @@ const AddEntryForm = ({
       return;
     }
 
-    const parsedCodes = diagnosisCodes
-      .split(",")
-      .map((code) => code.trim())
-      .filter((code) => code.length > 0);
-
     const commonFields = {
       description: description.trim(),
       date: date.trim(),
       specialist: specialist.trim(),
-      ...(parsedCodes.length > 0 ? { diagnosisCodes: parsedCodes } : {}),
+      ...(diagnosisCodes.length > 0 ? { diagnosisCodes } : {}),
     };
 
     let entryPayload: EntryWithoutId;
@@ -147,7 +159,7 @@ const AddEntryForm = ({
       setEmployerName("");
       setSickLeaveStartDate("");
       setSickLeaveEndDate("");
-      setDiagnosisCodes("");
+      setDiagnosisCodes([]);
     }
   };
 
@@ -200,7 +212,8 @@ const AddEntryForm = ({
         />
         <TextField
           label="Date"
-          placeholder="YYYY-MM-DD"
+          type="date"
+          slotProps={{ inputLabel: { shrink: true } }}
           fullWidth
           margin="dense"
           value={date}
@@ -215,20 +228,26 @@ const AddEntryForm = ({
         />
         {entryType === "HealthCheck" && (
           <TextField
+            select
             label="Healthcheck rating"
-            helperText="Enter an integer from 0 to 3"
-            type="number"
-            slotProps={{ htmlInput: { step: "any" } }}
+            helperText="Choose a rating from 0 to 3"
             fullWidth
             margin="dense"
             value={healthCheckRating}
             onChange={({ target }) => setHealthCheckRating(target.value)}
-          />
+          >
+            <MenuItem value="0">0 - Healthy</MenuItem>
+            <MenuItem value="1">1 - Low risk</MenuItem>
+            <MenuItem value="2">2 - High risk</MenuItem>
+            <MenuItem value="3">3 - Critical risk</MenuItem>
+          </TextField>
         )}
         {entryType === "Hospital" && (
           <>
             <TextField
               label="Discharge date"
+              type="date"
+              slotProps={{ inputLabel: { shrink: true } }}
               fullWidth
               margin="dense"
               value={dischargeDate}
@@ -254,7 +273,9 @@ const AddEntryForm = ({
             />
             <TextField
               label="Sick leave start date"
+              type="date"
               helperText="Optional; provide both start and end dates"
+              slotProps={{ inputLabel: { shrink: true } }}
               fullWidth
               margin="dense"
               value={sickLeaveStartDate}
@@ -262,6 +283,8 @@ const AddEntryForm = ({
             />
             <TextField
               label="Sick leave end date"
+              type="date"
+              slotProps={{ inputLabel: { shrink: true } }}
               fullWidth
               margin="dense"
               value={sickLeaveEndDate}
@@ -269,14 +292,32 @@ const AddEntryForm = ({
             />
           </>
         )}
-        <TextField
-          label="Diagnosis codes"
-          placeholder="Comma-separated codes, e.g. S62.5, Z57.1"
-          fullWidth
-          margin="dense"
-          value={diagnosisCodes}
-          onChange={({ target }) => setDiagnosisCodes(target.value)}
-        />
+        <FormControl fullWidth margin="dense">
+          <InputLabel id="diagnosis-codes-label">Diagnosis codes</InputLabel>
+          <Select
+            labelId="diagnosis-codes-label"
+            id="diagnosis-codes"
+            multiple
+            value={diagnosisCodes}
+            label="Diagnosis codes"
+            onChange={handleDiagnosisCodesChange}
+            renderValue={(selected) => selected.join(", ")}
+          >
+            {diagnoses.map((diagnosis) => (
+              <MenuItem key={diagnosis.code} value={diagnosis.code}>
+                {diagnosis.code} - {diagnosis.name}
+              </MenuItem>
+            ))}
+          </Select>
+          <FormHelperText>Select one or more diagnoses</FormHelperText>
+        </FormControl>
+        <Button
+          type="button"
+          disabled={diagnosisCodes.length === 0}
+          onClick={() => setDiagnosisCodes([])}
+        >
+          Clear diagnosis codes
+        </Button>
 
         <Grid container justifyContent="space-between" sx={{ marginTop: 2 }}>
           <Grid size="auto">
